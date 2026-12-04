@@ -292,6 +292,7 @@ function render(){
   document.getElementById("tabs").classList.toggle("hidden",!showNav);
   document.getElementById("fab").classList.toggle("hidden",!showNav);
   $$(document,"nav.tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===TAB));
+  if(!DEMO&&!unlocked()){root.innerHTML=lockHTML();bindLock();return;}
   if(!S.mode){root.innerHTML=welcomeHTML();bindWelcome();return;}
   if(!S.setupDone){root.innerHTML="";setupFlow(0);return;}
   const parts={today:todayHTML,bills:billsHTML,goals:goalsHTML,month:monthHTML};
@@ -308,6 +309,22 @@ function headerHTML(){
 function bindCommon(){const g=$(root,"#gear");if(g)g.onclick=settingsSheet;const s=$(root,"#startMine");if(s)s.onclick=startFresh;}
 $$(document,"nav.tabs button").forEach(b=>b.onclick=()=>{TAB=b.dataset.tab;closeSheet();render();window.scrollTo(0,0);});
 document.getElementById("fab").onclick=()=>logSheet();
+
+/* ---------- unlock (buyer code) ---------- */
+const CODE_HASH="71cb424114d71dfb538cda52dd989880078aef13e94989bac9b72c63a3b1d0cf";const UKEY="calm-money-unlocked";
+function unlocked(){try{return localStorage.getItem(UKEY)===CODE_HASH;}catch(e){return false;}}
+async function hashCode(c){const t=new TextEncoder().encode("cm-salt-"+c.toUpperCase().replace(/[^A-Z0-9]/g,""));
+  const b=await crypto.subtle.digest("SHA-256",t);return Array.from(new Uint8Array(b)).map(x=>x.toString(16).padStart(2,"0")).join("");}
+function lockHTML(){return `<div class="welcome"><p class="label">Calm Money Planner</p><h1>Welcome. One quick step.</h1>
+  <p class="muted">Type the access code from your Start Here PDF. You only do this once on this device.</p>
+  <label class="field"><span>Access code</span><input id="code" autocapitalize="characters" autocomplete="off" placeholder="CALM-XXXX-XXXX" autofocus></label>
+  <button class="btn primary wide" id="unlock">Open my planner</button><p class="muted" id="cmsg" style="margin-top:12px"></p>
+  <small class="note">Can't find your code? It's on page 1 of the Start Here PDF in your Etsy download. Or message us on Etsy.</small></div>`;}
+function bindLock(){const go=async()=>{const v=$(root,"#code").value;if(!v.trim())return;
+  let h="";try{h=await hashCode(v);}catch(e){$(root,"#cmsg").textContent="Please open the planner from its https link in Safari or Chrome.";return;}
+  if(h===CODE_HASH){try{localStorage.setItem(UKEY,h);}catch(e){}render();toast("You're in","Welcome to your calm money plan.");burst();}
+  else $(root,"#cmsg").textContent="That code doesn't match. Check for typos — letters and numbers only.";};
+  $(root,"#unlock").onclick=go;$(root,"#code").onkeydown=e=>{if(e.key==="Enter")go();};}
 
 /* ---------- welcome & setup ---------- */
 function welcomeHTML(){return `<div class="welcome">
@@ -678,7 +695,7 @@ document.getElementById("fileIn").onchange=e=>{const f=e.target.files[0];if(!f)r
 
 /* ---------- example data ---------- */
 function loadExample(){const t=todayS();const keep=S.theme;S=blank();S.theme=keep;S.mode="example";S.name="Jordan";S.setupDone=true;S.setupDate=addDays(t,-20);
-  S.lastOpen=t;S.lastCheck=addDays(t,-3);S.base={amount:1460,ts:1,date:addDays(t,-20)};S.income=3200;
+  S.lastOpen=t;S.lastCheck=addDays(t,-3);S.base={amount:405,ts:1,date:addDays(t,-20)};S.income=3200;
   S.payday={next:addDays(t,9),freq:"biweekly",day:pd(addDays(t,9)).getDate(),day2:15};
   const dd=n=>pd(addDays(t,n)).getDate();
   S.bills=[{id:"b1",name:"Rent",amount:950,freq:"monthly",day:1,kind:"need",paid:{}},
@@ -690,7 +707,7 @@ function loadExample(){const t=todayS();const keep=S.theme;S=blank();S.theme=kee
   // rent paid at start of month if inside the example window
   const rentD=occurrences(S.bills[0],S.setupDate,t)[0];if(rentD){const e={id:"e0",type:"bill",amount:950,note:"Rent",ref:"b1",occ:rentD,date:rentD,ts:2};S.entries.push(e);S.bills[0].paid[rentD]="e0";}
   const gymD=occurrences(S.bills[4],S.setupDate,t).pop();if(gymD){S.entries.push({id:"e1",type:"bill",amount:24,note:"Gym",ref:"b5",occ:gymD,date:gymD,ts:3});S.bills[4].paid[gymD]="e1";}
-  add({type:"in",amount:1480,note:"Paycheck",date:addDays(t,-5),ts:4});
+  const payD=addDays(t,-5)<t.slice(0,7)+"-01"?t.slice(0,7)+"-01":addDays(t,-5);add({type:"in",amount:1480,note:"Paycheck",date:payD,ts:4});
   [[-6,"groceries",64.2,"Weekly shop"],[-4,"eating",18.5,"Lunch"],[-3,"transport",40,"Gas"],[-2,"fun",22,"Cinema"],[-1,"groceries",31.4,"Top-up shop"],[0,"eating",4.75,"Coffee"]]
     .forEach(([o,c,a,n],i)=>add({type:"out",cat:c,amount:a,note:n,date:addDays(t,o),ts:10+i}));
   S.goals=[{id:"g1",kind:"goal",name:"Just-in-case fund",target:1000,saved:340,by:addDays(t,240)},{id:"g2",kind:"goal",name:"Trip next spring",target:600,saved:120},
